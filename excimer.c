@@ -512,7 +512,8 @@ static PHP_MINIT_FUNCTION(excimer)
 	memcpy(&class_name ## _handlers, zend_get_std_object_handlers(), \
 		sizeof(zend_object_handlers)); \
 	class_name ## _handlers.offset = offsetof(class_name ## _obj, std); \
-	class_name ## _handlers.free_obj = class_name ## _free_object;
+	class_name ## _handlers.free_obj = class_name ## _free_object; \
+	class_name ## _handlers.clone_obj = NULL;
 
 	REGISTER_EXCIMER_CLASS(ExcimerProfiler);
 	ExcimerProfiler_handlers.dtor_obj = ExcimerProfiler_dtor;
