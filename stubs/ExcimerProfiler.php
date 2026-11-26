@@ -5,7 +5,7 @@
  *
  * Collects a stack trace every time a timer event fires.
  */
-class ExcimerProfiler {
+final class ExcimerProfiler {
 	/**
 	 * Set the period.
 	 *

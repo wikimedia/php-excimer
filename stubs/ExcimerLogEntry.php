@@ -1,6 +1,6 @@
 <?php
 
-class ExcimerLogEntry {
+final class ExcimerLogEntry {
 	/**
 	 * ExcimerLogEntry is not constructible by user code.
 	 */

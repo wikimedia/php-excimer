@@ -491,6 +491,26 @@ static inline void* excimer_check_object(zend_object *object, size_t offset, con
 	}
 }
 
+/* {{{ excimer_restrict_class
+ * Make a class final and not serializable. PHP then refuses to make its
+ * objects with unserialize(), or with Reflection without the constructor.
+ * An ExcimerLogEntry made in one of these ways has no log.
+ */
+static void excimer_restrict_class(zend_class_entry *ce)
+{
+	ce->ce_flags |= ZEND_ACC_FINAL;
+#ifdef ZEND_ACC_NO_DYNAMIC_PROPERTIES
+	ce->ce_flags |= ZEND_ACC_NO_DYNAMIC_PROPERTIES;
+#endif
+#ifdef ZEND_ACC_NOT_SERIALIZABLE
+	ce->ce_flags |= ZEND_ACC_NOT_SERIALIZABLE;
+#else
+	ce->serialize = zend_class_serialize_deny;
+	ce->unserialize = zend_class_unserialize_deny;
+#endif
+}
+/* }}} */
+
 /* {{{ PHP_MINIT_FUNCTION
  */
 static PHP_MINIT_FUNCTION(excimer)
@@ -537,6 +557,11 @@ static PHP_MINIT_FUNCTION(excimer)
 	REGISTER_EXCIMER_CLASS(ExcimerTimer);
 
 #undef REGISTER_EXCIMER_CLASS
+
+	excimer_restrict_class(ExcimerProfiler_ce);
+	excimer_restrict_class(ExcimerLog_ce);
+	excimer_restrict_class(ExcimerLogEntry_ce);
+	excimer_restrict_class(ExcimerTimer_ce);
 
 	excimer_timer_module_init();
 

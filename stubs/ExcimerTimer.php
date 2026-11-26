@@ -4,7 +4,7 @@
  * Generic timer class. Calls a callback after a specified time has elapsed, or
  * periodically with a given interval.
  */
-class ExcimerTimer {
+final class ExcimerTimer {
 	/**
 	 * Set the type of time used by this object. May be either EXCIMER_REAL for
 	 * real (wall-clock) time, or EXCIMER_CPU for CPU time. If this function is

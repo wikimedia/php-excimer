@@ -10,7 +10,7 @@
  *      var_dump( $entry->getTrace() );
  *   }
  */
-class ExcimerLog implements ArrayAccess, Iterator {
+final class ExcimerLog implements ArrayAccess, Iterator {
 	/**
 	 * ExcimerLog is not constructible by user code. Objects of this type
 	 * are available via:
