@@ -1545,6 +1545,7 @@ PHP_FUNCTION(excimer_set_timeout)
 	if (ExcimerTimer_set_callback(timer_obj, zp_callback) == FAILURE) {
 		zval_ptr_dtor(return_value);
 		ZVAL_NULL(return_value);
+		return;
 	}
 
 	timerlib_timespec_from_double(&timer_obj->initial, initial);
