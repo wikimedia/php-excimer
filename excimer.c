@@ -1337,6 +1337,7 @@ static void ExcimerTimer_free_object(zend_object *object) /* {{{ */
 	}
 	zval_ptr_dtor(&timer_obj->z_callback);
 	ZVAL_UNDEF(&timer_obj->z_callback);
+	zend_object_std_dtor(object);
 }
 /* }}} */
 
