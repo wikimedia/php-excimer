@@ -852,6 +852,7 @@ static void ExcimerProfiler_flush(ExcimerProfiler_obj *profiler, zval *zp_old_lo
 	zend_fcall_info_cache fcc;
 	char *is_callable_error = NULL;
 	zval retval;
+	zval z_callback;
 	int status;
 
 	/* Rotate the log */
@@ -864,13 +865,17 @@ static void ExcimerProfiler_flush(ExcimerProfiler_obj *profiler, zval *zp_old_lo
 		return;
 	}
 
+	/* Hold a reference, so the callback can clear itself while it runs */
+	ZVAL_COPY(&z_callback, &profiler->z_callback);
+
 	/* Prepare to call the flush callback */
-	if (zend_fcall_info_init(&profiler->z_callback, 0, &fci, &fcc, NULL,
+	if (zend_fcall_info_init(&z_callback, 0, &fci, &fcc, NULL,
 		&is_callable_error) != SUCCESS)
 	{
 		php_error(E_WARNING, "ExcimerProfiler callback is not callable (during event): %s",
 			is_callable_error);
 		ExcimerProfiler_stop(profiler);
+		zval_ptr_dtor(&z_callback);
 		return;
 	}
 
@@ -883,6 +888,7 @@ static void ExcimerProfiler_flush(ExcimerProfiler_obj *profiler, zval *zp_old_lo
 		zval_ptr_dtor(&retval);
 	}
 	zend_fcall_info_args_clear(&fci, 1);
+	zval_ptr_dtor(&z_callback);
 }
 /* }}} */
 
@@ -1502,18 +1508,21 @@ static void ExcimerTimer_event(zend_long event_count, void *user_data) /* {{{ */
 	zend_fcall_info_cache fcc;
 	zval retval;
 	zval z_event_count;
+	zval z_callback;
 	char *is_callable_error;
 
 	if (Z_ISNULL(timer_obj->z_callback) || Z_ISUNDEF(timer_obj->z_callback)) {
 		return;
 	}
 
-	if (zend_fcall_info_init(&timer_obj->z_callback, 0, &fci, &fcc, NULL,
+	ZVAL_COPY(&z_callback, &timer_obj->z_callback);
+	if (zend_fcall_info_init(&z_callback, 0, &fci, &fcc, NULL,
 		&is_callable_error) != SUCCESS)
 	{
 		php_error(E_WARNING, "ExcimerTimer callback is not callable (during event): %s",
 			is_callable_error);
 		ExcimerTimer_stop(timer_obj);
+		zval_ptr_dtor(&z_callback);
 		return;
 	}
 
@@ -1525,6 +1534,7 @@ static void ExcimerTimer_event(zend_long event_count, void *user_data) /* {{{ */
 		zval_ptr_dtor(&retval);
 	}
 	zend_fcall_info_args_clear(&fci, 1);
+	zval_ptr_dtor(&z_callback);
 }
 /* }}} */
 
