@@ -158,6 +158,8 @@ typedef struct {
 /* }}} */
 
 /* {{{ static function declarations */
+static int excimer_call_zval(const char * class_name, zval * zp_callback, uint32_t argc, ...);
+
 static void ExcimerProfiler_start(ExcimerProfiler_obj *profiler);
 static void ExcimerProfiler_stop(ExcimerProfiler_obj *profiler);
 static void ExcimerProfiler_event(zend_long event_count, void *user_data);
@@ -848,13 +850,6 @@ static void ExcimerProfiler_flush(ExcimerProfiler_obj *profiler, zval *zp_old_lo
 	ExcimerLog_obj *log_obj = EXCIMER_OBJ_ZP(ExcimerLog, &profiler->z_log);
 	excimer_log *log = &log_obj->log;
 
-	zend_fcall_info fci;
-	zend_fcall_info_cache fcc;
-	char *is_callable_error = NULL;
-	zval retval;
-	zval z_callback;
-	int status;
-
 	/* Rotate the log */
 	ZVAL_COPY(zp_old_log, &profiler->z_log);
 	Z_DELREF(profiler->z_log);
@@ -864,31 +859,63 @@ static void ExcimerProfiler_flush(ExcimerProfiler_obj *profiler, zval *zp_old_lo
 	if (Z_ISNULL(profiler->z_callback)) {
 		return;
 	}
+	
+	if (excimer_call_zval("ExcimerProfiler", &profiler->z_callback, 1, zp_old_log) == FAILURE) {
+		ExcimerProfiler_stop(profiler);
+	}
+}
+/* }}} */
 
-	/* Hold a reference, so the callback can clear itself while it runs */
-	ZVAL_COPY(&z_callback, &profiler->z_callback);
+/**
+ * Call a function where the callback is contained in a zval, passing a
+ * variable number of arguments. Return SUCCESS if the callback was
+ * successfully called, and discard its return value.
+ *
+ * The varargs should have type zval*
+ *
+ * Increment the callback's reference count while the function is being called,
+ * in case the callback tries to destroy it.
+ * 
+ * There's no convenient way to do this in PHP core, since in-tree extensions
+ * usually take the callback in an 'f' type argument and immediately call it
+ * while the argument is still in the stack.
+ */
+static int excimer_call_zval(const char * class_name, zval * zp_callback, uint32_t argc, ...) /* {{{ */
+{
+	/* Guard against destruction of the callback during execution */
+	zval z_callback;
+	ZVAL_COPY(&z_callback, zp_callback);
 
-	/* Prepare to call the flush callback */
+	/* Set up the callback */
+	zend_fcall_info fci;
+	zend_fcall_info_cache fcc;
+	char *is_callable_error = NULL;
 	if (zend_fcall_info_init(&z_callback, 0, &fci, &fcc, NULL,
 		&is_callable_error) != SUCCESS)
 	{
-		php_error(E_WARNING, "ExcimerProfiler callback is not callable (during event): %s",
-			is_callable_error);
-		ExcimerProfiler_stop(profiler);
+		php_error(E_WARNING, "%s callback is not callable (during event): %s",
+			class_name, is_callable_error);
 		zval_ptr_dtor(&z_callback);
-		return;
+		return FAILURE;
 	}
-
+	
+	/* Set up the return value and arguments */
+	zval retval;
 	fci.retval = &retval;
 
-	/* Call it */
-	zend_fcall_info_argn(&fci, 1, zp_old_log);
-	status = zend_call_function(&fci, &fcc);
+	va_list argv;
+	va_start(argv, argc);
+	zend_fcall_info_argv(&fci, argc, &argv);
+	va_end(argv);
+
+	/* Call the function */
+	int status = zend_call_function(&fci, &fcc);
 	if (status == SUCCESS) {
 		zval_ptr_dtor(&retval);
 	}
 	zend_fcall_info_args_clear(&fci, 1);
 	zval_ptr_dtor(&z_callback);
+	return status;
 }
 /* }}} */
 
@@ -1505,37 +1532,15 @@ static void ExcimerTimer_stop(ExcimerTimer_obj *timer_obj) /* {{{ */
 static void ExcimerTimer_event(zend_long event_count, void *user_data) /* {{{ */
 {
 	ExcimerTimer_obj *timer_obj = (ExcimerTimer_obj*)user_data;
-	zend_fcall_info fci;
-	zend_fcall_info_cache fcc;
-	zval retval;
-	zval z_event_count;
-	zval z_callback;
-	char *is_callable_error;
-
 	if (Z_ISNULL(timer_obj->z_callback) || Z_ISUNDEF(timer_obj->z_callback)) {
 		return;
 	}
 
-	ZVAL_COPY(&z_callback, &timer_obj->z_callback);
-	if (zend_fcall_info_init(&z_callback, 0, &fci, &fcc, NULL,
-		&is_callable_error) != SUCCESS)
-	{
-		php_error(E_WARNING, "ExcimerTimer callback is not callable (during event): %s",
-			is_callable_error);
-		ExcimerTimer_stop(timer_obj);
-		zval_ptr_dtor(&z_callback);
-		return;
-	}
-
-	fci.retval = &retval;
+	zval z_event_count;
 	ZVAL_LONG(&z_event_count, event_count);
-
-	zend_fcall_info_argn(&fci, 1, &z_event_count);
-	if (zend_call_function(&fci, &fcc) == SUCCESS) {
-		zval_ptr_dtor(&retval);
+	if (excimer_call_zval("ExcimerTimer", &timer_obj->z_callback, 1, &z_event_count) == FAILURE) {
+		ExcimerTimer_stop(timer_obj);
 	}
-	zend_fcall_info_args_clear(&fci, 1);
-	zval_ptr_dtor(&z_callback);
 }
 /* }}} */
 
