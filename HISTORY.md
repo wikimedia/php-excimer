@@ -1,3 +1,14 @@
+## 1.2.8 (2026-12-03)
+
+* Support PHP 8.6
+* Fix crash when `excimer_set_timeout` is called with an invalid callback.
+* Fix null pointer dereference when Excimer objects are cloned.
+* Fix null pointer dereference if an ExcimerLogEntry is created by
+  unserialize() or reflection and a method is called on it.
+* Fix dangling pointer if an ExcimerTimer or ExcimerProfiler object is freed
+  while a callback is running.
+* Fix memory leak in ExcimerTimer.
+
 ## 1.2.7 (2026-07-30)
 * Migrated from PECL to PIE
 
